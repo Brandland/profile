@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radar de Oportunidades Playground</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: uma coluna de leitura. Resumo da última varredura no topo, filtros, depois
+   as oportunidades ordenadas por prazo. A classe (A/B/C) é a faixa à esquerda de cada linha. */
+:root{
+  --bg:#f3f5f6; --surface:#ffffff; --ink:#16212a; --muted:#5b6b78; --line:#d6dde2;
+  --accent:#0b5f6b; --accent-ink:#ffffff;
+  --a:#b3261e; --b:#a15c00; --c:#3d6a8a; --x:#8a959e; --ok:#1d6b3a;
+  --display:"IBM Plex Sans Condensed","Arial Narrow",Arial,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#10171c; --surface:#18222a; --ink:#e6ecf0; --muted:#97a6b2; --line:#2b3944;
+    --accent:#5fc1cc; --accent-ink:#0b1a1e;
+    --a:#ff8a80; --b:#f0b354; --c:#8fc0e0; --x:#73808a; --ok:#7fd29c;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#10171c; --surface:#18222a; --ink:#e6ecf0; --muted:#97a6b2; --line:#2b3944;
+  --accent:#5fc1cc; --accent-ink:#0b1a1e;
+  --a:#ff8a80; --b:#f0b354; --c:#8fc0e0; --x:#73808a; --ok:#7fd29c;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5}
+main{max-width:960px;margin:0 auto;padding:28px 16px 64px;display:flex;flex-direction:column;gap:20px}
+h1{font-family:var(--display);font-weight:600;font-size:30px;line-height:1.1;margin:0;text-wrap:balance}
+h2{font-family:var(--display);font-weight:600;font-size:19px;margin:0}
+p{margin:0}
+a{color:var(--accent)}
+.sub{color:var(--muted);max-width:68ch}
+.run{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.run .when{font-size:13px;color:var(--muted)}
+.counts{display:flex;flex-wrap:wrap;gap:8px 18px;font-variant-numeric:tabular-nums}
+.counts b{font-family:var(--display);font-size:22px;font-weight:600;margin-right:5px}
+.warn{color:var(--b);font-size:13.5px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bar label{font-size:13px;color:var(--muted);margin-right:2px}
+button{font:inherit;cursor:pointer}
+.chip{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:4px 12px;font-size:13.5px}
+.chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+button:focus-visible,a:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.list{display:flex;flex-direction:column;gap:10px}
+.opp{background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--x);border-radius:6px;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.opp[data-cls="A"]{border-left-color:var(--a)}
+.opp[data-cls="B"]{border-left-color:var(--b)}
+.opp[data-cls="C"]{border-left-color:var(--c)}
+.opp.done{opacity:.62}
+.top{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}
+.tag{font-size:12px;font-weight:600;letter-spacing:.03em;text-transform:uppercase;border-radius:3px;padding:1px 7px;border:1px solid currentColor}
+.tag.A{color:var(--a)} .tag.B{color:var(--b)} .tag.C{color:var(--c)} .tag.X{color:var(--x)}
+.tag.mark{color:var(--ok)}
+.tag.unv{color:var(--b);text-transform:none;letter-spacing:0}
+.deadline{margin-left:auto;font-variant-numeric:tabular-nums;font-size:13.5px;color:var(--muted);white-space:nowrap}
+.deadline.soon{color:var(--a);font-weight:600}
+.opp h3{font-size:16.5px;font-weight:600;margin:0;line-height:1.3;text-wrap:balance}
+.meta{font-size:13.5px;color:var(--muted)}
+.why{max-width:72ch}
+.next{max-width:72ch}
+.next b,.why b{font-weight:600}
+.actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:2px}
+.act{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:4px;padding:3px 10px;font-size:13px}
+.act[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.note{width:100%;min-height:36px;font:inherit;font-size:13.5px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:6px 8px;resize:vertical}
+.saved{font-size:12.5px;color:var(--ok)}
+.empty{color:var(--muted);padding:18px 0}
+footer{font-size:13px;color:var(--muted);max-width:72ch;display:flex;flex-direction:column;gap:6px}
+@media (max-width:520px){.deadline{margin-left:0;width:100%}h1{font-size:25px}}
+</style>
+</head>
+<body>
+<main>
+  <header style="display:flex;flex-direction:column;gap:6px">
+    <h1>Radar de Oportunidades Playground</h1>
+    <p class="sub">Concursos abertos e sinais antecipados em Moçambique, nas áreas da Playground. Actualizado às segundas e sextas de manhã. As marcações que fizer aqui são lidas na varredura seguinte e ajustam a triagem.</p>
+  </header>
+
+  <section class="run" id="run" aria-live="polite">
+    <p class="when" id="runWhen">A carregar os dados…</p>
+    <div class="counts" id="runCounts"></div>
+    <p id="runNote"></p>
+    <p class="warn" id="runWarn"></p>
+  </section>
+
+  <section class="bar" aria-label="Filtros">
+    <label>Mostrar</label>
+    <button class="chip" data-f="abertos" aria-pressed="true">Por tratar</button>
+    <button class="chip" data-f="A" aria-pressed="false">A, agir</button>
+    <button class="chip" data-f="B" aria-pressed="false">B, avaliar</button>
+    <button class="chip" data-f="C" aria-pressed="false">C, acompanhar</button>
+    <button class="chip" data-f="sinal" aria-pressed="false">Sinais antecipados</button>
+    <button class="chip" data-f="X" aria-pressed="false">Vistos e descartados</button>
+    <button class="chip" data-f="todos" aria-pressed="false">Tudo</button>
+  </section>
+
+  <section class="list" id="list"></section>
+
+  <footer>
+    <p>Classes: A, vale a pena agir esta semana. B, precisa de uma decisão. C, acompanhar (sinais antecipados, papéis de parceiro ou subcontratado). Os prazos são os do anúncio; confirme sempre no documento original antes de preparar a proposta.</p>
+    <p>Fontes lidas directamente: World Bank (avisos de aquisições), portal da UFSA, UNGM e secção de concursos do Diário Económico. Os sinais antecipados vêm de notícias e são interpretação, não factos sobre concursos.</p>
+    <p>As marcações e comentários ficam guardados nesta página e são visíveis para quem tiver acesso a ela.</p>
+  </footer>
+</main>
+
+<script>
+(function(){
+  var MARKS = [["interessa","Interessa"],["passado","Passado ao BD"],["nao","Não é para nós"]];
+  var state = {opps:{}, marks:{}, filter:"abertos", db:null, canWrite:true};
+  var list = document.getElementById("list");
+  var timers = {};
+
+  function el(tag, cls, text){ var e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; }
+  function today(){ var d=new Date(); d.setHours(0,0,0,0); return d; }
+  function daysLeft(iso){ if(!iso) return null; var d=new Date(iso+"T00:00:00"); if(isNaN(d)) return null; return Math.round((d-today())/86400000); }
+  function fmtDate(iso){ var d=new Date(iso+"T00:00:00"); if(isNaN(d)) return iso; return d.toLocaleDateString("pt-PT",{day:"numeric",month:"short",year:"numeric"}); }
+  function safeUrl(u){ return typeof u==="string" && u.indexOf("https://")===0 ? u : null; }
+
+  function visible(o, m){
+    var f=state.filter, closed = m && (m.mark==="passado" || m.mark==="nao");
+    var past = o.deadline && daysLeft(o.deadline) < 0;
+    if(f==="todos") return true;
+    if(f==="X") return o.cls==="X";
+    if(f==="sinal") return o.kind==="sinal";
+    if(f==="abertos") return o.cls!=="X" && !closed && !past;
+    return o.cls===f && !past;
+  }
+
+  function sortKey(o){
+    var d = o.deadline ? daysLeft(o.deadline) : 9999;
+    if(d<0) d = 5000 - d;
+    return ({A:0,B:1,C:2,X:3}[o.cls]||3)*10000 + d;
+  }
+
+  function render(){
+    var ids = Object.keys(state.opps).sort(function(a,b){ return sortKey(state.opps[a])-sortKey(state.opps[b]); });
+    list.textContent="";
+    var shown=0;
+    ids.forEach(function(id){
+      var o=state.opps[id], m=state.marks[id]||{};
+      if(!visible(o,m)) return;
+      shown++;
+      var card=el("article","opp"+((m.mark==="passado"||m.mark==="nao")?" done":"")); card.dataset.cls=o.cls||"X";
+      var top=el("div","top");
+      top.appendChild(el("span","tag "+(o.cls||"X"), o.kind==="sinal" ? "Sinal" : ({A:"A, agir",B:"B, avaliar",C:"C, acompanhar",X:"Descartado"}[o.cls]||"")));
+      if(o.verified===false) top.appendChild(el("span","tag unv","por confirmar"));
+      if(m.mark){ var lab=MARKS.filter(function(x){return x[0]===m.mark;})[0]; if(lab) top.appendChild(el("span","tag mark",lab[1])); }
+      if(o.deadline){
+        var n=daysLeft(o.deadline), txt=fmtDate(o.deadline)+(o.deadlineTime?" às "+o.deadlineTime:"");
+        txt += n==null?"": n<0?" · fechou": n===0?" · hoje": n===1?" · amanhã":" · faltam "+n+" dias";
+        top.appendChild(el("span","deadline"+(n!=null&&n>=0&&n<=5?" soon":""),txt));
+      } else if(o.timing){ top.appendChild(el("span","deadline",o.timing)); }
+      card.appendChild(top);
+      card.appendChild(el("h3",null,o.title||"(sem título)"));
+      var meta=[o.entity,o.type,o.value,o.areas&&o.areas.join(", ")].filter(Boolean).join(" · ");
+      if(meta) card.appendChild(el("p","meta",meta));
+      if(o.why){ var w=el("p","why"); w.appendChild(el("b",null,o.cls==="X"?"Porque ficou de fora: ":"Porque interessa: ")); w.appendChild(document.createTextNode(o.why)); card.appendChild(w); }
+      if(o.eligibility){ var e=el("p","why"); e.appendChild(el("b",null,"Condições: ")); e.appendChild(document.createTextNode(o.eligibility)); card.appendChild(e); }
+      if(o.next){ var nx=el("p","next"); nx.appendChild(el("b",null,"Próximo passo: ")); nx.appendChild(document.createTextNode(o.next)); card.appendChild(nx); }
+      var links=el("p","meta");
+      var u=safeUrl(o.url); if(u){ var a=el("a",null,"Abrir anúncio original"); a.href=u; a.target="_blank"; a.rel="noopener"; links.appendChild(a); }
+      if(o.source){ links.appendChild(document.createTextNode((u?" · ":"")+"Fonte: "+o.source+(o.firstSeen?" · visto a "+fmtDate(o.firstSeen):""))); }
+      card.appendChild(links);
+      if(o.cls!=="X"){
+        var acts=el("div","actions");
+        MARKS.forEach(function(mk){
+          var b=el("button","act",mk[1]); b.type="button"; b.setAttribute("aria-pressed", m.mark===mk[0]?"true":"false");
+          b.disabled=!state.db||!state.canWrite;
+          b.addEventListener("click",function(){ saveMark(id,{mark: m.mark===mk[0]?"":mk[0]}); });
+          acts.appendChild(b);
+        });
+        var saved=el("span","saved",""); saved.id="saved-"+id; acts.appendChild(saved);
+        card.appendChild(acts);
+        var ta=el("textarea","note"); ta.id="note-"+id; ta.placeholder="Comentário para a próxima triagem (opcional)"; ta.value=m.note||""; ta.setAttribute("aria-label","Comentário");
+        ta.disabled=!state.db||!state.canWrite;
+        ta.addEventListener("input",function(){ clearTimeout(timers[id]); timers[id]=setTimeout(function(){ saveMark(id,{note:ta.value}); },900); });
+        card.appendChild(ta);
+      }
+      list.appendChild(card);
+    });
+    if(!shown) list.appendChild(el("p","empty", Object.keys(state.opps).length ? "Nada neste filtro." : "Ainda não há oportunidades registadas."));
+  }
+
+  function saveMark(id, patch){
+    if(!state.db) return;
+    var cur=state.marks[id]||{};
+    var next={mark: patch.mark!==undefined?patch.mark:(cur.mark||""), note: patch.note!==undefined?patch.note:(cur.note||""), at:new Date().toISOString()};
+    state.marks[id]=next;
+    var keepFocus = patch.note!==undefined;
+    if(!keepFocus) render();
+    state.db.doc("marks/"+id).set(next).then(function(){
+      var s=document.getElementById("saved-"+id); if(s){ s.textContent="Guardado"; setTimeout(function(){ s.textContent=""; },1800); }
+    }).catch(function(e){
+      if(e && e.code==="invalid_argument"){ state.canWrite=false; render(); }
+      var s=document.getElementById("saved-"+id); if(s) s.textContent="Não foi possível guardar";
+    });
+  }
+
+  function showRun(r){
+    var when=document.getElementById("runWhen"), counts=document.getElementById("runCounts");
+    counts.textContent="";
+    if(!r){ when.textContent="Sem registo de varreduras."; return; }
+    when.textContent="Última varredura: "+(r.label||r.date||"");
+    [["a","para agir"],["b","para avaliar"],["c","a acompanhar"],["signals","sinais"],["scanned","avisos lidos"]].forEach(function(k){
+      if(r[k[0]]==null) return; var s=el("span"); s.appendChild(el("b",null,String(r[k[0]]))); s.appendChild(document.createTextNode(k[1])); counts.appendChild(s);
+    });
+    document.getElementById("runNote").textContent=r.note||"";
+    document.getElementById("runWarn").textContent=r.failed?("Fontes que falharam: "+r.failed):"";
+  }
+
+  document.querySelectorAll(".chip").forEach(function(c){
+    c.addEventListener("click",function(){
+      state.filter=c.dataset.f;
+      document.querySelectorAll(".chip").forEach(function(x){ x.setAttribute("aria-pressed", x===c?"true":"false"); });
+      render();
+    });
+  });
+
+  render();
+  var loading=setTimeout(function(){ document.getElementById("runWhen").textContent="Não foi possível chegar aos dados. Tente abrir a página de novo mais tarde."; },10000);
+
+  if(window.claude && window.claude.use){
+    window.claude.use("db").then(function(db){
+      if(!db){ clearTimeout(loading); document.getElementById("runWhen").textContent="Os dados do Radar não estão disponíveis nesta vista. Abra a página com a sua conta Claude."; return; }
+      state.db=db;
+      db.collection("opps").limit(500).onSnapshot(function(snap){
+        clearTimeout(loading);
+        var o={}; snap.docs.forEach(function(d){ o[d.id]=d.data(); }); state.opps=o;
+        var active=document.activeElement; if(active && active.classList && active.classList.contains("note")) return;
+        render();
+      }, function(){ clearTimeout(loading); });
+      db.collection("marks").limit(500).onSnapshot(function(snap){
+        var m={}; snap.docs.forEach(function(d){ m[d.id]=d.data(); });
+        var active=document.activeElement; var typing = active && active.classList && active.classList.contains("note");
+        state.marks=m; if(!typing) render();
+      }, function(){});
+      db.collection("runs").orderBy("date","desc").limit(1).onSnapshot(function(snap){
+        showRun(snap.docs.length?snap.docs[0].data():null);
+      }, function(){});
+    });
+  } else {
+    clearTimeout(loading);
+    document.getElementById("runWhen").textContent="Os dados do Radar só aparecem quando a página é aberta no Claude.";
+  }
+})();
+</script>
+</body>
+</html>
